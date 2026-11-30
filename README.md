@@ -122,8 +122,6 @@ CI baut jeden Push/PR auf Windows, Linux und macOS (arm64 + Intel), lintet, test
 
 GNU General Public License v3.0 (GPLv3), siehe [LICENSE](LICENSE).
 
-Grund: PyQt6 (GPLv3) und mutagen (GPLv2-or-later) werden direkt im Code genutzt und beim Build fest in die Programmdatei eingebunden – eine permissive Lizenz für den eigenen Code ließe sich damit nicht halten, da verteilte Binaries dieser Art unter der GPL als kombiniertes Werk gelten.
-
 Die Releases enthalten außerdem FFmpeg (über [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg)) als separat aufgerufenes Programm. Der unter Windows gebündelte Build (FFmpeg 7.1 „essentials“ von [gyan.dev](https://www.gyan.dev/ffmpeg/builds/)) ist mit `--enable-gpl --enable-version3` gebaut, also ebenfalls GPLv3; Quellcode/Lizenztext bei [ffmpeg.org](https://ffmpeg.org/download.html). Linux-/macOS-Builds stammen ebenfalls aus imageio-ffmpeg, wurden hier aber nicht auf ihre Lizenz geprüft.
 
 Enthält [Material Symbols](https://github.com/google/material-design-icons) (Apache License 2.0, siehe `src/resources/fonts/MaterialIcons-LICENSE.txt`).
