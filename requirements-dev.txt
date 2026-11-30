@@ -1,7 +1,7 @@
 # Entwicklung: Laufzeit-Abhaengigkeiten + Build, Tests und Lint
 -r requirements.txt
-pyinstaller>=6.9.0  # PYINSTALLER_RESET_ENVIRONMENT (siehe update_controller.py)
-pytest>=8.0
-pyflakes>=3.2
-pillow>=10.0  # tools/make_icons.py
-fonttools>=4.50  # tools/make_icon_font.py, tests/test_icon_font.py
+pyinstaller>=6.22.3  # PYINSTALLER_RESET_ENVIRONMENT (siehe update_controller.py)
+pytest>=9.2.0
+pyflakes>=4.1.0
+pillow>=13.0.0  # tools/make_icons.py
+fonttools>=4.69.1  # tools/make_icon_font.py, tests/test_icon_font.py
