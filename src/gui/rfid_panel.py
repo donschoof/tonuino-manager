@@ -426,11 +426,20 @@ class RfidPanel(QFrame):
             return
 
         self.btn_program_admin.setEnabled(self._rfid_card_present)
-        # Ordnerunabhaengig: manche Modi (z.B. "Wiederhole", "Bluetooth an/aus")
-        # brauchen keinen Ordner - die Pruefung, ob fuer den gewaehlten Modus ein
-        # Ordner noetig ist, passiert erst in _program_rfid_card() nach der
-        # Modusauswahl (siehe _resolve_card_params()).
-        self.btn_program_card.setEnabled(self._rfid_card_present)
+        # Wie beim Admin-Button genuegt hier Kartenpraesenz nicht: die regulaere
+        # Karte braucht einen (normalen) Ordner, ausser im Standalone-Modus, wo
+        # die Ordnernummer stattdessen manuell abgefragt wird (siehe
+        # _resolve_card_params()). Das schliesst die paar Modi ohne Ordnerbezug
+        # (z.B. "Wiederhole", "Bluetooth an/aus") mit ein, solange kein Ordner
+        # ausgewaehlt und Standalone aus ist - fuer die muss kurz Standalone
+        # aktiviert oder irgendein Ordner gewaehlt werden.
+        self.btn_program_card.setEnabled(
+            self._rfid_card_present
+            and (
+                self._standalone_mode
+                or (self.current_folder is not None and not self._is_special_folder(self.current_folder))
+            )
+        )
         self._set_erase_icon_state(self._rfid_card_present and self._rfid_card_programmed)
 
     def _update_card_status(self, present: bool):
