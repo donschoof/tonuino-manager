@@ -1,7 +1,7 @@
 """
 Build-Skript fuer Tonuino-Manager
 Erstellt mit PyInstaller eine standalone Programmdatei und packt sie
-plattformspezifisch (Windows-Installer, .deb-Paket, .dmg-Abbild).
+plattformspezifisch (Windows-Installer, .deb-Paket + AppImage, .dmg-Abbild).
 """
 
 import subprocess
@@ -11,6 +11,7 @@ import platform
 import re
 import shutil
 import time
+import urllib.request
 from pathlib import Path
 
 
@@ -127,11 +128,11 @@ def create_linux_package():
     """Erstellt ein .deb-Paket (Menueintrag, Icon-Integration, sauberes
     Deinstallieren via 'apt remove'/'dpkg -r') - analog zum Windows-Installer.
 
-    Bewusst kein AppImage: dafuer muesste appimagetool separat heruntergeladen
-    werden. dpkg-deb ist auf Debian/Ubuntu (und damit dem ubuntu-latest
-    CI-Runner) bereits Teil des Basissystems, genauso wie Inno Setup bereits
-    auf windows-latest vorinstalliert ist - kein zusaetzliches Tool noetig.
-    Einschraenkung: laeuft nativ nur auf Debian/Ubuntu-basierten Distros."""
+    dpkg-deb ist auf Debian/Ubuntu (und damit dem ubuntu-latest CI-Runner)
+    bereits Teil des Basissystems, genauso wie Inno Setup bereits auf
+    windows-latest vorinstalliert ist - kein zusaetzliches Tool noetig.
+    Einschraenkung: laeuft nativ nur auf Debian/Ubuntu-basierten Distros. Fuer
+    andere Distros (Fedora, Arch, ...) siehe create_linux_appimage()."""
     dist_dir = Path("dist")
     binary_file_name = binary_name()
     version = get_version()
@@ -213,6 +214,111 @@ Description: Tonuino SD-Karten und RFID-Karten verwalten
     print(f"\nPaket: dist/{archive_name}")
     print(f"Installation: sudo apt install ./{archive_name}")
     print(f"Deinstallation: sudo apt remove {package_name}")
+
+
+def find_appimagetool() -> str:
+    """Sucht appimagetool, laedt es bei Bedarf nach dist/ herunter. Anders als
+    dpkg-deb ist es kein Teil des Basissystems - auch nicht auf dem
+    ubuntu-latest CI-Runner."""
+    local_copy = Path("dist/appimagetool-x86_64.AppImage")
+    for candidate in (shutil.which("appimagetool"), local_copy):
+        if candidate and Path(candidate).exists():
+            return str(candidate)
+
+    print("Lade appimagetool herunter...")
+    url = (
+        "https://github.com/AppImage/AppImageKit/releases/download/"
+        "continuous/appimagetool-x86_64.AppImage"
+    )
+    local_copy.parent.mkdir(parents=True, exist_ok=True)
+    urllib.request.urlretrieve(url, local_copy)
+    os.chmod(local_copy, 0o755)
+    return str(local_copy)
+
+
+def create_linux_appimage():
+    """Erstellt ein AppImage (einzelne portable Datei, kein root/apt zum
+    Ausfuehren noetig) - Alternative zum .deb-Paket fuer Distros ohne APT
+    (Fedora, Arch, ...). Baut auf demselben PyInstaller-Onefile-Binary wie
+    das .deb-Paket auf (siehe create_linux_package), appimagetool muss das
+    Binary also nur noch in die von ihm erwartete AppDir-Ordnerstruktur
+    einsortieren.
+
+    appimagetool liegt selbst als AppImage vor und wuerde sich normalerweise
+    per FUSE einhaengen - auf GitHub-Actions-Runnern ist das nicht verfuegbar.
+    APPIMAGE_EXTRACT_AND_RUN=1 umgeht das: appimagetool entpackt sich dann
+    selbst in einen temporaeren Ordner statt sich einzuhaengen."""
+    dist_dir = Path("dist")
+    binary_file_name = binary_name()
+    version = get_version()
+    app_name = "tonuino-manager"
+
+    appdir = dist_dir / "AppDir"
+    if appdir.exists():
+        shutil.rmtree(appdir)
+
+    bin_dir = appdir / "usr" / "bin"
+    icons_root = appdir / "usr" / "share" / "icons" / "hicolor"
+    desktop_dir = appdir / "usr" / "share" / "applications"
+    for directory in (bin_dir, desktop_dir):
+        directory.mkdir(parents=True, exist_ok=True)
+
+    shutil.copy2(dist_dir / binary_file_name, bin_dir / app_name)
+    os.chmod(bin_dir / app_name, 0o755)
+
+    icon_src = Path("src/resources/icon.png")
+    if icon_src.exists():
+        # appimagetool verlangt Icon UND .desktop-Datei zusaetzlich auf
+        # oberster AppDir-Ebene, nicht nur im FHS-Pfad darunter
+        shutil.copy2(icon_src, appdir / f"{app_name}.png")
+    for small_icon in sorted(Path("packaging/linux-icons").glob("icon-*.png")):
+        size = small_icon.stem.split("-")[1]
+        target_dir = icons_root / f"{size}x{size}" / "apps"
+        target_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(small_icon, target_dir / f"{app_name}.png")
+
+    desktop_content = f"""[Desktop Entry]
+Type=Application
+Name=Tonuino-Manager
+Comment=Tonuino SD-Karten und RFID-Karten verwalten
+Exec={app_name}
+Icon={app_name}
+Terminal=false
+Categories=AudioVideo;Audio;
+"""
+    desktop_file_name = f"{app_name}.desktop"
+    (desktop_dir / desktop_file_name).write_text(desktop_content, encoding="utf-8")
+    shutil.copy2(desktop_dir / desktop_file_name, appdir / desktop_file_name)
+
+    # AppRun ist der Einstiegspunkt, den das fertige AppImage beim Start ausfuehrt
+    (appdir / "AppRun").symlink_to(Path("usr") / "bin" / app_name)
+
+    appimagetool = find_appimagetool()
+    archive_name = f"Tonuino-Manager-{version}-x86_64.AppImage"
+    archive_path = dist_dir / archive_name
+    if archive_path.exists():
+        archive_path.unlink()
+
+    env = os.environ.copy()
+    env["ARCH"] = "x86_64"
+    env["APPIMAGE_EXTRACT_AND_RUN"] = "1"
+    print(f"Erstelle AppImage (Version {version})...")
+    result = subprocess.run(
+        [appimagetool, str(appdir), str(archive_path)],
+        capture_output=False,
+        env=env,
+    )
+    shutil.rmtree(appdir)
+
+    if result.returncode != 0:
+        print("\nFEHLER beim Erstellen des AppImage!")
+        sys.exit(1)
+
+    print("\n" + "="*50)
+    print("ERFOLG! Linux-AppImage erstellt.")
+    print("="*50)
+    print(f"\nAbbild: dist/{archive_name}")
+    print(f"Ausfuehren: chmod +x {archive_name} && ./{archive_name}")
 
 
 def macos_arch_label() -> str:
@@ -342,6 +448,7 @@ if __name__ == "__main__":
         create_windows_installer()
     elif sys.platform.startswith("linux"):
         create_linux_package()
+        create_linux_appimage()
     elif sys.platform == "darwin":
         create_macos_package()
     else:

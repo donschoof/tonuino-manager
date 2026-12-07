@@ -28,6 +28,7 @@ Fertige Builds auf der [Releases-Seite](https://github.com/donschoof/tonuino-man
 | macOS (Apple Silicon) | `Tonuino-Manager-<Version>-arm64.dmg` | App nach `/Applications` ziehen, beim ersten Start [Quarantäne entfernen](#hinweis-zur-signatur-macos) |
 | macOS (Intel) | `Tonuino-Manager-<Version>-intel.dmg` | wie oben |
 | Linux (Debian/Ubuntu) | `tonuino-manager_<Version>_amd64.deb` | `sudo apt install ./tonuino-manager_<Version>_amd64.deb` |
+| Linux (sonstige, z. B. Fedora/Arch) | `Tonuino-Manager-<Version>-x86_64.AppImage` | `chmod +x Tonuino-Manager-<Version>-x86_64.AppImage && ./Tonuino-Manager-<Version>-x86_64.AppImage` |
 
 Portable Programmdateien gibt's über den [lokalen Build](#eigene-builds).
 
@@ -106,7 +107,7 @@ python build_package.py
 Erkennt das Betriebssystem und legt das Ergebnis in `dist/` ab – muss auf jeder Zielplattform separat laufen. Version aus [src/core/\_\_init\_\_.py](src/core/__init__.py).
 
 - **Windows**: `Tonuino-Manager.exe` (portabel) + Setup via [Inno Setup](https://jrsoftware.org/isdl.php) (oder `Build_Package.bat`)
-- **Linux**: `Tonuino-Manager` (portabel) + `.deb` (benötigt `dpkg-deb`)
+- **Linux**: `Tonuino-Manager` (portabel) + `.deb` (benötigt `dpkg-deb`) + `.AppImage` (lädt `appimagetool` bei Bedarf automatisch nach)
 - **macOS**: `Tonuino-Manager.app` + `.dmg` (`arm64`/`intel`, je nach Build-Rechner)
 
 Tests und Lint lokal:
