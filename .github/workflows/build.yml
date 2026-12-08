@@ -27,7 +27,9 @@ jobs:
             artifact_glob: dist/Tonuino-Manager-*-Setup.exe
           - os: ubuntu-latest
             name: linux
-            artifact_glob: dist/tonuino-manager_*_amd64.deb
+            artifact_glob: |
+              dist/tonuino-manager_*_amd64.deb
+              dist/Tonuino-Manager-*.AppImage
           - os: macos-latest
             name: macos-arm64
             artifact_glob: dist/Tonuino-Manager-*.dmg
